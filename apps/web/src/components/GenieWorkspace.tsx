@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ReactNode,
   type KeyboardEvent,
 } from "react";
 import {
@@ -184,6 +185,82 @@ function greeting(): string {
 
 function prettyToolName(name: string): string {
   return name.replaceAll("_", " ");
+}
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const segments = text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g);
+  return segments.map((segment, index) => {
+    if (segment.startsWith("**") && segment.endsWith("**")) {
+      return <strong key={index}>{segment.slice(2, -2)}</strong>;
+    }
+    if (segment.startsWith("`") && segment.endsWith("`")) {
+      return (
+        <code key={index} className="rounded bg-black/5 px-1 py-0.5 font-mono text-[0.9em]">
+          {segment.slice(1, -1)}
+        </code>
+      );
+    }
+    return segment;
+  });
+}
+
+function renderAssistantMarkdown(text: string): ReactNode {
+  const lines = text.split(/\r?\n/);
+  const blocks: ReactNode[] = [];
+  let index = 0;
+
+  while (index < lines.length) {
+    const line = lines[index] ?? "";
+    if (!line.trim()) {
+      index += 1;
+      continue;
+    }
+
+    const unordered = line.match(/^\s*[-*•]\s+(.+)$/);
+    const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (unordered || ordered) {
+      const isOrdered = Boolean(ordered);
+      const items: string[] = [];
+      while (index < lines.length) {
+        const listLine = lines[index] ?? "";
+        const match = isOrdered
+          ? listLine.match(/^\s*\d+[.)]\s+(.+)$/)
+          : listLine.match(/^\s*[-*•]\s+(.+)$/);
+        if (!match) break;
+        items.push(match[1] ?? "");
+        index += 1;
+      }
+      const children = items.map((item, itemIndex) => (
+        <li key={itemIndex}>{renderInlineMarkdown(item)}</li>
+      ));
+      blocks.push(
+        isOrdered
+          ? <ol key={`list-${index}`} className="list-decimal space-y-1 pl-5">{children}</ol>
+          : <ul key={`list-${index}`} className="list-disc space-y-1 pl-5">{children}</ul>,
+      );
+      continue;
+    }
+
+    const paragraph: string[] = [];
+    while (index < lines.length) {
+      const paragraphLine = lines[index] ?? "";
+      if (
+        !paragraphLine.trim() ||
+        /^\s*(?:[-*•]\s+|\d+[.)]\s+)/.test(paragraphLine)
+      ) {
+        break;
+      }
+      paragraph.push(paragraphLine);
+      index += 1;
+    }
+    blocks.push(
+      <p key={`paragraph-${index}`} className="whitespace-pre-wrap">
+        {renderInlineMarkdown(paragraph.join("\n"))}
+      </p>,
+    );
+  }
+
+  return <div className="space-y-2">{blocks}</div>;
 }
 
 function lastPreview(entries: ChatEntry[], cartVersion: number, currentTime: number) {
@@ -632,6 +709,9 @@ export function GenieWorkspace() {
       ? `Find Jain-friendly comfort food ${allergenGuidance}`
       : `Find a comforting ${dietaryLabel} dinner under ₹${budgetRupees}`,
   ];
+  const greetingName = profile?.is_eval && profile.name === "Evaluation User"
+    ? "Guest"
+    : profile?.name.split(" ")[0] ?? "foodie";
 
   return (
     <div className="workspace-shell flex h-screen min-h-0 flex-col overflow-hidden bg-[#f7f8f4] text-[#20342b]">
@@ -679,7 +759,7 @@ export function GenieWorkspace() {
         <aside className="hidden min-h-0 space-y-4 overflow-y-auto lg:block">
           <section className="dot-grid overflow-hidden rounded-[24px] border border-[#e6e9e2] bg-white p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#18764f]"><Sun size={15} /> A little inspiration</div>
-            <h2 className="mt-4 text-xl font-bold leading-snug">{timeGreeting}, {profile?.name.split(" ")[0] ?? "foodie"}.</h2>
+            <h2 className="mt-4 text-xl font-bold leading-snug">{timeGreeting}, {greetingName}.</h2>
             <p className="mt-2 text-sm leading-6 text-[#78877d]">{weather?.suggestion ?? "Tell me what sounds good, and I’ll find a safe favourite nearby."}</p>
             {weather?.weather && (
               <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#f0f6ee] px-3 py-2 text-xs font-semibold text-[#526258]">
@@ -791,7 +871,11 @@ export function GenieWorkspace() {
                   )}
                   <div className="group/message relative pb-8">
                     <div className={`whitespace-pre-wrap rounded-[20px] px-4 py-3 text-left text-sm leading-6 ${entry.role === "user" ? "rounded-tr-md bg-[#18764f] text-white" : "rounded-tl-md bg-[#f5f7f2] text-[#34473b]"}`}>
-                      {entry.content || <span className="inline-flex items-center gap-2 text-[#839087]"><span className="flex gap-1"><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:240ms]" /></span> Genie is thinking…</span>}
+                      {entry.content
+                        ? entry.role === "assistant"
+                          ? renderAssistantMarkdown(entry.content)
+                          : entry.content
+                        : <span className="inline-flex items-center gap-2 text-[#839087]"><span className="flex gap-1"><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:240ms]" /></span> Genie is thinking…</span>}
                     </div>
                     {entry.content && (
                       <div className={`absolute bottom-0 z-10 flex items-center gap-1 rounded-lg border border-[#e6e9e2] bg-white/95 p-1 shadow-sm backdrop-blur transition-opacity group-hover/message:opacity-100 group-focus-within/message:opacity-100 ${entry.role === "user" ? "right-0" : "left-0"} opacity-100 sm:opacity-0`}>

@@ -80,6 +80,43 @@ function normalizedAllergens(allergens: string[]): string[] {
   return allergens.map((allergen) => allergen.trim().toLowerCase()).filter(Boolean);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function safeErrorDetails(error: unknown): {
+  name: string;
+  message: string;
+  code?: number | string;
+} {
+  const record = isRecord(error) ? error : undefined;
+  const rawMessage = error instanceof Error
+    ? error.message
+    : typeof error === "string"
+      ? error
+      : "Unknown error";
+  const message = rawMessage
+    .replace(/(postgres(?:ql)?:\/\/)[^\s/@]+@/gi, "$1[REDACTED]@")
+    .replace(/Bearer\s+[^\s"'`]+/gi, "Bearer [REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[REDACTED]")
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "[REDACTED]")
+    .replace(/\b[a-f0-9]{64}\b/gi, "[REDACTED]")
+    .replace(/((?:password|passwd|pwd|secret|token|api[_ -]?key|authorization)\s*[:=]\s*)[^\s,;]+/gi, "$1[REDACTED]");
+  const code = record?.code;
+  return {
+    name: error instanceof Error ? error.name : "UnknownError",
+    message,
+    ...(typeof code === "number" || typeof code === "string" ? { code } : {}),
+  };
+}
+
+function logServerError(context: string, error: unknown): void {
+  const details = safeErrorDetails(error);
+  console.error(
+    `[${context}] name=${details.name} code=${details.code ?? "n/a"} message=${JSON.stringify(details.message)}`,
+  );
+}
+
 function signUserToken(userId: string): string {
   return jwt.sign({}, env.JWT_SECRET, { subject: userId, expiresIn: "7d" });
 }
@@ -247,7 +284,7 @@ app.post("/api/eval/token", async (req, res) => {
   res.status(200).json({ token });
 });
 
-app.post("/mcp", async (req, res, next) => {
+app.post("/mcp", async (req, res) => {
   const user = req.user;
   if (!user) {
     res.status(401).json({ error: "Authentication required." });
@@ -257,26 +294,45 @@ app.post("/mcp", async (req, res, next) => {
   const mcpServer = createTwiggyMcpServer(user);
   // The SDK defaults sessionIdGenerator to undefined, which enables stateless mode.
   const transport = new StreamableHTTPServerTransport();
-  let closed = false;
-  const cleanup = (): void => {
-    if (closed) return;
-    closed = true;
-    void mcpServer.close().catch((error: unknown) => {
-      console.error("Failed to close MCP request server:", error);
-    });
+  let cleanupPromise: Promise<void> | undefined;
+  const cleanup = (): Promise<void> => {
+    if (cleanupPromise) return cleanupPromise;
+    cleanupPromise = (async () => {
+      try {
+        await transport.close();
+      } catch (error) {
+        logServerError("mcp transport close failed", error);
+      }
+      try {
+        await mcpServer.close();
+      } catch (error) {
+        logServerError("mcp server close failed", error);
+      }
+    })();
+    return cleanupPromise;
   };
-  res.once("close", cleanup);
+  res.once("close", () => {
+    void cleanup();
+  });
 
   try {
     await mcpServer.connect(transport);
     await transport.handleRequest(req, res, req.body);
   } catch (error) {
-    cleanup();
+    await cleanup();
+    logServerError("mcp POST failed", error);
     if (res.headersSent) {
-      console.error("MCP request failed after response headers were sent:", error);
       return;
     }
-    next(error);
+    const requestId = isRecord(req.body) ? req.body.id : undefined;
+    res.status(500).json({
+      jsonrpc: "2.0",
+      error: { code: -32603, message: "Internal server error." },
+      id:
+        typeof requestId === "string" || typeof requestId === "number" || requestId === null
+          ? requestId
+          : null,
+    });
   }
 });
 
@@ -301,7 +357,7 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
     next(error);
     return;
   }
-  console.error("Request failed:", error);
+  logServerError("request failed", error);
   res.status(500).json({ error: "Internal server error." });
 };
 app.use(errorHandler);
@@ -313,12 +369,19 @@ const server = app.listen(env.PORT, () => {
 function stopServer(): void {
   server.close((error) => {
     if (error) {
-      console.error("Failed to close HTTP server cleanly:", error);
+      logServerError("http server close failed", error);
       process.exitCode = 1;
     }
-    void pool.end();
+    void pool.end().catch((poolError: unknown) => {
+      logServerError("database pool close failed", poolError);
+      process.exitCode = 1;
+    });
   });
 }
+
+process.on("unhandledRejection", (reason: unknown) => {
+  logServerError("process unhandled rejection", reason);
+});
 
 process.on("SIGINT", stopServer);
 process.on("SIGTERM", stopServer);
