@@ -7,6 +7,7 @@ import { z } from "zod";
 import { env } from "./config/env.js";
 import { pool } from "./db/pool.js";
 import { requireAuth, type AuthenticatedUser } from "./middleware/auth.js";
+import commerceRouter from "./routes/commerce.js";
 
 const app = express();
 app.use(cors({ origin: env.CORS_ORIGIN }));
@@ -236,6 +237,8 @@ app.post("/api/eval/token", async (req, res) => {
   }
   res.status(200).json({ token });
 });
+
+app.use("/api", commerceRouter);
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) {

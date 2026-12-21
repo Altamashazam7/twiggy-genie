@@ -16,6 +16,8 @@ export interface AuthenticatedUser {
   is_eval: boolean;
 }
 
+export type AuthUser = AuthenticatedUser;
+
 declare global {
   namespace Express {
     interface Request {
