@@ -8,9 +8,16 @@ import { env } from "./config/env.js";
 import { pool } from "./db/pool.js";
 import { requireAuth, type AuthenticatedUser } from "./middleware/auth.js";
 import commerceRouter from "./routes/commerce.js";
+import { createTwiggyMcpServer } from "./mcp/server.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
 const app = express();
-app.use(cors({ origin: env.CORS_ORIGIN }));
+app.use(cors({
+  origin: env.CORS_ORIGIN,
+  allowedHeaders: ["Authorization", "Content-Type", "Mcp-Session-Id", "MCP-Protocol-Version"],
+  exposedHeaders: ["Mcp-Session-Id"],
+}));
+app.use("/mcp", requireAuth);
 app.use(express.json());
 
 const dietSchema = z.enum(["veg", "jain", "eggetarian", "nonveg"]);
@@ -237,6 +244,53 @@ app.post("/api/eval/token", async (req, res) => {
   }
   res.status(200).json({ token });
 });
+
+app.post("/mcp", async (req, res, next) => {
+  const user = req.user;
+  if (!user) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  const mcpServer = createTwiggyMcpServer(user);
+  // The SDK defaults sessionIdGenerator to undefined, which enables stateless mode.
+  const transport = new StreamableHTTPServerTransport();
+  let closed = false;
+  const cleanup = (): void => {
+    if (closed) return;
+    closed = true;
+    void mcpServer.close().catch((error: unknown) => {
+      console.error("Failed to close MCP request server:", error);
+    });
+  };
+  res.once("close", cleanup);
+
+  try {
+    await mcpServer.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  } catch (error) {
+    cleanup();
+    if (res.headersSent) {
+      console.error("MCP request failed after response headers were sent:", error);
+      return;
+    }
+    next(error);
+  }
+});
+
+function mcpMethodNotAllowed(_req: Request, res: Response): void {
+  res
+    .set("Allow", "POST")
+    .status(405)
+    .json({
+      jsonrpc: "2.0",
+      error: { code: -32000, message: "Method not allowed. Use POST for Streamable HTTP." },
+      id: null,
+    });
+}
+
+app.get("/mcp", mcpMethodNotAllowed);
+app.delete("/mcp", mcpMethodNotAllowed);
 
 app.use("/api", commerceRouter);
 
