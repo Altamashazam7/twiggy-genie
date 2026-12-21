@@ -40,6 +40,7 @@ const loginSchema = z.object({
 });
 
 const patchMeSchema = z.object({
+  name: z.string().trim().min(1).optional(),
   address: z.string().optional(),
   city: z.string().min(1).optional(),
   diet: dietSchema.optional(),
@@ -174,6 +175,7 @@ app.patch("/api/me", requireAuth, async (req, res) => {
   const assignments: string[] = [];
   const values: unknown[] = [user.id];
   const updates: Array<[keyof typeof input, string, unknown]> = [
+    ["name", "name", input.name?.trim()],
     ["address", "address", input.address],
     ["city", "city", input.city?.trim()],
     ["diet", "diet", input.diet],
