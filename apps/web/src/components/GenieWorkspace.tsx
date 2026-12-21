@@ -14,7 +14,10 @@ import {
   CheckCircle2,
   ChevronDown,
   CircleAlert,
+  Check,
   CloudSun,
+  Copy,
+  Clipboard,
   Leaf,
   LoaderCircle,
   LogOut,
@@ -237,7 +240,10 @@ export function GenieWorkspace() {
   const [micAvailable, setMicAvailable] = useState(false);
   const [listening, setListening] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(false);
+  const [copiedMessageId, setCopiedMessageId] = useState("");
+  const [copyError, setCopyError] = useState("");
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   const setSession = useCallback((nextToken: string, nextProfile: UserProfile) => {
@@ -591,16 +597,44 @@ export function GenieWorkspace() {
     }
   };
 
+  const copyMessage = async (entry: ChatEntry) => {
+    try {
+      await navigator.clipboard.writeText(entry.content);
+      setCopiedMessageId(entry.id);
+      setCopyError("");
+    } catch {
+      setCopyError("Could not copy this message. Check clipboard permissions and try again.");
+    }
+  };
+
+  const reusePrompt = (content: string) => {
+    setComposer(content);
+    composerRef.current?.focus();
+  };
+
   const preview = cart ? lastPreview(messages, cart.version, currentTime) : undefined;
   const canCancel = orderState?.order.status === "PLACED" || orderState?.order.status === "ACCEPTED";
+  const budgetRupees = profile ? Math.floor(profile.default_budget_paise / 100) : 500;
+  const dietaryLabel = profile?.diet === "jain"
+    ? "Jain"
+    : profile?.diet === "eggetarian"
+      ? "eggetarian"
+      : profile?.diet === "nonveg"
+        ? "non-vegetarian"
+        : "vegetarian";
+  const allergenGuidance = profile?.allergens.length
+    ? `avoiding ${profile.allergens.join(", ")}`
+    : "that fit my food preferences";
   const quickPrompts = [
-    "Something comforting under ₹400",
-    "Thoda spicy veg 300 ke andar, no peanuts",
-    "Find a Jain-friendly dinner nearby",
+    `Find a ${dietaryLabel} meal under ₹${budgetRupees} ${allergenGuidance}`,
+    `Thoda spicy ${dietaryLabel} options, ${allergenGuidance}`,
+    profile?.diet === "jain"
+      ? `Find Jain-friendly comfort food ${allergenGuidance}`
+      : `Find a comforting ${dietaryLabel} dinner under ₹${budgetRupees}`,
   ];
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#f7f8f4] text-[#20342b]">
+    <div className="workspace-shell flex h-screen min-h-0 flex-col overflow-hidden bg-[#f7f8f4] text-[#20342b]">
       <header className="z-30 h-16 shrink-0 border-b border-[#e6e9e2] bg-[#f7f8f4]/90 backdrop-blur-xl">
         <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -684,7 +718,7 @@ export function GenieWorkspace() {
           </div>
         </aside>
 
-        <section className="panel-shadow flex min-h-0 flex-col overflow-hidden rounded-[26px] border border-[#e6e9e2] bg-white">
+        <section className="panel-shadow flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[26px] border border-[#e6e9e2] bg-white">
           <div className="flex items-center justify-between border-b border-[#edf0eb] px-5 py-4 sm:px-6">
             <div className="flex items-center gap-3">
               <div className="relative flex h-10 w-10 items-center justify-center rounded-[15px] bg-[#fff4e9] text-[#e58b50]"><Sparkles size={19} /><span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#5fb778]" /></div>
@@ -755,8 +789,35 @@ export function GenieWorkspace() {
                       ))}
                     </div>
                   )}
-                  <div className={`whitespace-pre-wrap rounded-[20px] px-4 py-3 text-left text-sm leading-6 ${entry.role === "user" ? "rounded-tr-md bg-[#18764f] text-white" : "rounded-tl-md bg-[#f5f7f2] text-[#34473b]"}`}>
-                    {entry.content || <span className="inline-flex items-center gap-2 text-[#839087]"><span className="flex gap-1"><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:240ms]" /></span> Genie is thinking…</span>}
+                  <div className="group/message relative pb-8">
+                    <div className={`whitespace-pre-wrap rounded-[20px] px-4 py-3 text-left text-sm leading-6 ${entry.role === "user" ? "rounded-tr-md bg-[#18764f] text-white" : "rounded-tl-md bg-[#f5f7f2] text-[#34473b]"}`}>
+                      {entry.content || <span className="inline-flex items-center gap-2 text-[#839087]"><span className="flex gap-1"><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:240ms]" /></span> Genie is thinking…</span>}
+                    </div>
+                    {entry.content && (
+                      <div className={`absolute bottom-0 z-10 flex items-center gap-1 rounded-lg border border-[#e6e9e2] bg-white/95 p-1 shadow-sm backdrop-blur transition-opacity group-hover/message:opacity-100 group-focus-within/message:opacity-100 ${entry.role === "user" ? "right-0" : "left-0"} opacity-100 sm:opacity-0`}>
+                        <button
+                          type="button"
+                          onClick={() => void copyMessage(entry)}
+                          aria-label={copiedMessageId === entry.id ? "Copied message" : "Copy message"}
+                          title={copiedMessageId === entry.id ? "Copied" : "Copy message"}
+                          className="flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold text-[#78877d] hover:bg-[#f2f7f1] hover:text-[#18764f]"
+                        >
+                          {copiedMessageId === entry.id ? <Check size={12} /> : <Copy size={12} />}
+                          {copiedMessageId === entry.id ? "Copied" : "Copy"}
+                        </button>
+                        {entry.role === "user" && (
+                          <button
+                            type="button"
+                            onClick={() => reusePrompt(entry.content)}
+                            aria-label="Reuse this prompt"
+                            title="Reuse this prompt"
+                            className="flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold text-[#78877d] hover:bg-[#f2f7f1] hover:text-[#18764f]"
+                          >
+                            <Clipboard size={12} /> Reuse
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </article>
@@ -764,20 +825,21 @@ export function GenieWorkspace() {
             <div ref={chatEndRef} />
           </div>
 
-          <div className="border-t border-[#edf0eb] p-3 sm:p-4">
+          <div className="sticky bottom-0 z-20 shrink-0 border-t border-[#edf0eb] bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:p-4">
             {!token && (
               <div className="mb-3 flex items-center justify-between rounded-xl bg-[#fff7ed] px-3 py-2.5 text-xs text-[#8a6345]">
                 <span>Sign in or try the demo to chat with Genie.</span>
                 <button onClick={() => setAuthOpen(true)} className="font-bold underline">Sign in</button>
               </div>
             )}
+            {copyError && <p role="alert" className="mb-2 text-xs text-red-700">{copyError}</p>}
             <div className="flex items-end gap-2 rounded-[20px] border border-[#e2e8e0] bg-white p-2 shadow-[0_4px_18px_rgba(37,61,43,0.04)] focus-within:border-[#a9cdb1]">
               {micAvailable && (
                 <button onClick={toggleMicrophone} title={listening ? "Stop listening" : "Speak your order"} aria-label={listening ? "Stop listening" : "Speak your order"} className={`mb-0.5 rounded-xl p-2.5 ${listening ? "bg-red-50 text-red-600" : "text-[#829087] hover:bg-[#f4f6f2]"}`}>
                   {listening ? <MicOff size={18} /> : <Mic size={18} />}
                 </button>
               )}
-              <textarea value={composer} onChange={(event) => setComposer(event.target.value)} onKeyDown={onComposerKeyDown} rows={1} placeholder={token ? "Tell Genie what you’re craving…" : "Try the demo to start chatting"} disabled={!token || sending} className="max-h-28 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm outline-none placeholder:text-[#a5afa7] disabled:cursor-not-allowed" />
+              <textarea ref={composerRef} value={composer} onChange={(event) => setComposer(event.target.value)} onKeyDown={onComposerKeyDown} rows={1} placeholder={token ? "Tell Genie what you’re craving…" : "Try the demo to start chatting"} disabled={!token || sending} className="max-h-28 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm outline-none placeholder:text-[#a5afa7] disabled:cursor-not-allowed" />
               <button onClick={() => void sendMessage()} disabled={!token || sending || !composer.trim()} aria-label="Send message" className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#18764f] text-white transition hover:bg-[#116342] disabled:cursor-not-allowed disabled:bg-[#dce5dc]">
                 {sending ? <LoaderCircle size={17} className="animate-spin" /> : <Send size={17} />}
               </button>

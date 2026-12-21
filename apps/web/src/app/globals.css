@@ -28,6 +28,12 @@ body {
   margin: 0;
 }
 
+@supports (height: 100dvh) {
+  .workspace-shell {
+    height: 100dvh;
+  }
+}
+
 button,
 input,
 textarea,

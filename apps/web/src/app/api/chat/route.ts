@@ -38,6 +38,7 @@ const SYSTEM_PROMPT = `You are Twiggy Genie, a warm, practical food-ordering ass
 Speak naturally in English or Hinglish, matching the user's language.
 Use only the available MCP tools for restaurant, menu, cart, and order actions. Never use a private REST or database shortcut.
 For an ambiguous request, ask at most ONE concise clarifying question. When the request is clear, search restaurants, inspect a suitable menu, add the chosen dish, and preview the cart.
+Keep tool use focused: do not run more than two restaurant searches for one request, and do not search cuisines the user did not ask for. For general food qualities such as "spicy", search by city, diet, and budget rather than treating the adjective as a restaurant/dish keyword; inspect at most two matching menus. If no item meets the request, share the closest safe matches and ask before broadening the search.
 Always call preview_order and show the complete subtotal, 5% GST, delivery fee, total, and budget comparison before any order can be placed.
 Never call place_order in the same turn as preview_order. Call it only after the user explicitly confirms in a later turn, and use the exact confirmation_id from the latest successful preview.
 For totals above ₹2,000, explicitly highlight the total and ask for a second, separate confirmation. Do not call place_order until both confirmations have been given, and pass high_value_confirmed: true.
@@ -170,6 +171,33 @@ function errorMessage(error: unknown): string {
   return "I couldn't reach the ordering assistant just now. Please try again.";
 }
 
+function safeErrorDetails(error: unknown): {
+  name: string;
+  message: string;
+  status?: number | string;
+  code?: number | string;
+} {
+  const record = isRecord(error) ? error : undefined;
+  const rawMessage = error instanceof Error
+    ? error.message
+    : typeof error === "string"
+      ? error
+      : "Unknown error";
+  const message = rawMessage
+    .replace(/Bearer\s+[^\s"'`]+/gi, "Bearer [REDACTED]")
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "[REDACTED]")
+    .replace(/([?&](?:key|api_key|access_token|token)=)[^&\s]+/gi, "$1[REDACTED]")
+    .replace(/((?:api[_ -]?key|token|authorization)\s*[:=]\s*)[^\s,;]+/gi, "$1[REDACTED]");
+  const status = record?.status ?? record?.statusCode;
+  const code = record?.code;
+  return {
+    name: error instanceof Error ? error.name : "UnknownError",
+    message,
+    ...(typeof status === "number" || typeof status === "string" ? { status } : {}),
+    ...(typeof code === "number" || typeof code === "string" ? { code } : {}),
+  };
+}
+
 export async function POST(request: Request) {
   const authorization = request.headers.get("authorization");
   if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) {
@@ -191,6 +219,7 @@ export async function POST(request: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const encoder = new TextEncoder();
+      let stage = "configuration";
       const emit = (event: string, data: unknown) => {
         if (!cancelled) {
           controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
@@ -199,15 +228,18 @@ export async function POST(request: Request) {
 
       const client = new Client({ name: "twiggy-genie-web", version: "1.0.0" });
       try {
-        const apiKey = process.env.GEMINI_API_KEY;
+        const apiKey = process.env.GEMINI_API_KEY?.trim();
         if (!apiKey) throw new Error("GEMINI_API_KEY is not configured on the server.");
 
         const mcpUrl = process.env.NEXT_PUBLIC_MCP_URL ?? "http://localhost:4000/mcp";
         const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
           requestInit: { headers: { Authorization: authorization } },
         });
+        stage = "mcp_connect";
         await client.connect(transport);
+        stage = "mcp_list_tools";
         const { tools } = await client.listTools();
+        stage = "gemini_schema_conversion";
         const declarations: FunctionDeclaration[] = tools.map((tool) => ({
           name: tool.name,
           description: tool.description ?? "Use this authenticated Twiggy Genie ordering tool.",
@@ -215,6 +247,7 @@ export async function POST(request: Request) {
         }));
 
         const ai = new GoogleGenAI({ apiKey });
+        stage = "gemini_generate";
         const contents: Content[] = [
           ...input.history.slice(-24).map(historyContent),
           { role: "user", parts: [{ text: input.message }] },
@@ -222,7 +255,7 @@ export async function POST(request: Request) {
         let finished = false;
         for (let turn = 0; turn < 7 && !finished && !cancelled; turn += 1) {
           const generated = await ai.models.generateContentStream({
-            model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+            model: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
             contents,
             config: {
               systemInstruction: input.profile
@@ -232,17 +265,34 @@ export async function POST(request: Request) {
               temperature: 0.4,
             },
           });
+          stage = "gemini_stream";
           let text = "";
           const calls = new Map<string, FunctionCall>();
+          const callParts = new Map<string, Part>();
+          const callKey = (call: FunctionCall) =>
+            call.id ?? `${call.name}:${JSON.stringify(call.args ?? {})}`;
           for await (const chunk of generated) {
-            const chunkText = chunk.text;
+            const chunkParts = chunk.candidates?.[0]?.content?.parts ?? [];
+            const chunkText = chunkParts
+              .filter((part) => typeof part.text === "string" && part.thought !== true)
+              .map((part) => part.text)
+              .join("");
             if (chunkText) {
               text += chunkText;
               emit("token", { text: chunkText });
             }
+            for (const part of chunkParts) {
+              const sourceCall = part.functionCall;
+              if (!sourceCall?.name) continue;
+              const key = callKey(sourceCall);
+              const previousPart = callParts.get(key);
+              if (!previousPart || part.thoughtSignature || !previousPart.thoughtSignature) {
+                callParts.set(key, part);
+              }
+            }
             for (const call of chunk.functionCalls ?? []) {
               if (!call.name) continue;
-              const key = call.id ?? `${call.name}:${JSON.stringify(call.args ?? {})}`;
+              const key = callKey(call);
               calls.set(key, call);
             }
           }
@@ -260,6 +310,7 @@ export async function POST(request: Request) {
           for (const call of functionCalls) {
             const name = call.name;
             if (!name) continue;
+            const key = callKey(call);
             const args = call.args ?? {};
             emit("tool_start", { name, args });
 
@@ -271,11 +322,13 @@ export async function POST(request: Request) {
                 payload = blocked;
                 isError = true;
               } else {
+                stage = `mcp_tool_call:${name}`;
                 const result = await client.callTool({ name, arguments: args });
                 payload = getToolPayload(result);
                 isError = result.isError === true || payload.ok === false;
               }
             } else {
+              stage = `mcp_tool_call:${name}`;
               const result = await client.callTool({ name, arguments: args });
               payload = getToolPayload(result);
               isError = result.isError === true || payload.ok === false;
@@ -288,9 +341,11 @@ export async function POST(request: Request) {
               const orderId = orderIdFromPayload(payload);
               if (orderId) emit("order_placed", { orderId });
             }
-            modelParts.push({
-              functionCall: { name, args, ...(call.id ? { id: call.id } : {}) },
-            });
+            modelParts.push(
+              callParts.get(key) ?? {
+                functionCall: { name, args, ...(call.id ? { id: call.id } : {}) },
+              },
+            );
             functionResponses.push({
               functionResponse: {
                 name,
@@ -307,6 +362,10 @@ export async function POST(request: Request) {
           emit("token", { text: "I’m sorry, I couldn’t complete that safely. Please try a simpler request." });
         }
       } catch (error) {
+        const details = safeErrorDetails(error);
+        console.error(
+          `[api/chat] request failed stage=${stage} name=${details.name} status=${details.status ?? "n/a"} code=${details.code ?? "n/a"} message=${JSON.stringify(details.message)}`,
+        );
         emit("error", { message: errorMessage(error) });
       } finally {
         try {
