@@ -786,7 +786,7 @@ export function GenieWorkspace() {
       </header>
 
       <main className="mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-4 px-3 py-3 sm:px-5 lg:min-h-0 lg:overflow-hidden lg:grid-cols-[230px_minmax(0,1fr)_280px] xl:grid-cols-[260px_minmax(0,1fr)_320px]">
-        <aside className="hidden min-h-0 space-y-4 overflow-y-auto lg:block">
+        <aside className="scrollbar-soft hidden min-h-0 space-y-4 overflow-y-auto lg:block">
           <section className="dot-grid overflow-hidden rounded-[24px] border border-[#e6e9e2] bg-white p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#18764f]"><Sun size={15} /> A little inspiration</div>
             <h2 className="mt-4 text-xl font-bold leading-snug">{timeGreeting}, {greetingName}.</h2>
@@ -953,7 +953,7 @@ export function GenieWorkspace() {
                   {listening ? <MicOff size={18} /> : <Mic size={18} />}
                 </button>
               )}
-              <textarea ref={composerRef} value={composer} onChange={(event) => setComposer(event.target.value)} onKeyDown={onComposerKeyDown} rows={1} placeholder={token ? "Craving something?" : "Try the demo to start chatting"} disabled={!token || sending} className="max-h-28 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-normal outline-none placeholder:text-[#a5afa7] disabled:cursor-not-allowed" />
+              <textarea ref={composerRef} value={composer} onChange={(event) => setComposer(event.target.value)} onKeyDown={onComposerKeyDown} rows={1} placeholder={token ? "Craving something?" : "Try demo to chat"} disabled={!token || sending} className="max-h-28 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-normal outline-none placeholder:text-[#a5afa7] disabled:cursor-not-allowed" />
               <button onClick={() => void sendMessage()} disabled={!token || sending || !composer.trim()} aria-label="Send message" className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#18764f] text-white transition hover:bg-[#116342] disabled:cursor-not-allowed disabled:bg-[#dce5dc]">
                 {sending ? <LoaderCircle size={17} className="animate-spin" /> : <Send size={17} />}
               </button>
@@ -962,7 +962,7 @@ export function GenieWorkspace() {
           </div>
         </section>
 
-        <aside className="min-h-0 space-y-4 overflow-y-auto">
+        <aside className="scrollbar-soft min-h-0 space-y-4 overflow-y-auto">
           <section className="panel-shadow overflow-hidden rounded-[26px] border border-[#e6e9e2] bg-white">
             <div className="flex items-center justify-between border-b border-[#edf0eb] px-5 py-4">
               <div className="flex items-center gap-2.5">

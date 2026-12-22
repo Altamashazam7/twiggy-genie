@@ -56,6 +56,20 @@ button {
   scrollbar-width: thin;
 }
 
+.scrollbar-soft::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-soft::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-soft::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: #d8dfd8;
+}
+
 .panel-shadow {
   box-shadow: 0 14px 44px rgba(37, 61, 43, 0.06);
 }
