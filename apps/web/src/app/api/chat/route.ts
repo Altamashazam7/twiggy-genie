@@ -187,7 +187,26 @@ function historyContent(entry: ChatEntry): Content {
   };
 }
 
+const RATE_LIMIT_ERROR_MESSAGE =
+  "The ordering assistant is temporarily rate-limited. Please try again in a moment.";
+
+function isRateLimitError(error: unknown): boolean {
+  const details = safeErrorDetails(error);
+  const rawMessage = error instanceof Error
+    ? error.message
+    : isRecord(error) && typeof error.message === "string"
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "";
+  const statusOrCode = `${details.status ?? ""} ${details.code ?? ""}`;
+  return details.status === 429 ||
+    details.code === 429 ||
+    /\b429\b|RESOURCE_EXHAUSTED|\bquota\b/i.test(`${statusOrCode} ${details.message} ${rawMessage}`);
+}
+
 function errorMessage(error: unknown): string {
+  if (isRateLimitError(error)) return RATE_LIMIT_ERROR_MESSAGE;
   if (error instanceof Error && error.message === "GEMINI_API_KEY is not configured on the server.") {
     return error.message;
   }
@@ -299,6 +318,7 @@ export async function POST(request: Request) {
     async start(controller) {
       const encoder = new TextEncoder();
       let stage = "configuration";
+      let requestFailed = false;
       let assistantOutputText = "";
       let toolCallsOccurred = false;
       const emit = (event: string, data: unknown) => {
@@ -476,6 +496,7 @@ export async function POST(request: Request) {
           stage = "gemini_final_response";
           let finalText = "";
           let finalPassFailed = false;
+          let finalPassRateLimited = false;
           try {
             const generated = await ai.models.generateContentStream({
               model: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
@@ -496,25 +517,30 @@ export async function POST(request: Request) {
               }
             }
           } catch (error) {
+            requestFailed = true;
             finalPassFailed = true;
+            finalPassRateLimited = isRateLimitError(error);
             const details = safeErrorDetails(error);
             console.error(
               `[api/chat] final response failed name=${details.name} status=${details.status ?? "n/a"} code=${details.code ?? "n/a"} message=${JSON.stringify(details.message)}`,
             );
             emit("error", { message: errorMessage(error) });
           }
-          if (finalPassFailed || !finalText.trim()) {
+          if (finalPassFailed && finalPassRateLimited) {
+            emitAssistantText(RATE_LIMIT_ERROR_MESSAGE);
+          } else if (finalPassFailed || !finalText.trim()) {
             emitAssistantText(fallbackAssistantReply(input.message, toolCallsOccurred));
           }
         }
       } catch (error) {
+        requestFailed = true;
         const details = safeErrorDetails(error);
         console.error(
           `[api/chat] request failed stage=${stage} name=${details.name} status=${details.status ?? "n/a"} code=${details.code ?? "n/a"} message=${JSON.stringify(details.message)}`,
         );
         emit("error", { message: errorMessage(error) });
       } finally {
-        if (!cancelled && !assistantOutputText.trim()) {
+        if (!cancelled && !requestFailed && !assistantOutputText.trim()) {
           emitAssistantText(fallbackAssistantReply(input.message, toolCallsOccurred));
         }
         try {

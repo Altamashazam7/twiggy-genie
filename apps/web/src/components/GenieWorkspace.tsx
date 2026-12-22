@@ -701,7 +701,7 @@ export function GenieWorkspace() {
         : "vegetarian";
   const allergenGuidance = profile?.allergens.length
     ? `avoiding ${profile.allergens.join(", ")}`
-    : "that fit my food preferences";
+    : "that fits my food preferences";
   const quickPrompts = [
     `Find a ${dietaryLabel} meal under ₹${budgetRupees} ${allergenGuidance}`,
     `Thoda spicy ${dietaryLabel} options ${allergenGuidance}`,

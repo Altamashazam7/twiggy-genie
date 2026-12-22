@@ -397,6 +397,18 @@ function eventRecords(events: SseEvent[], name: string): JsonRecord[] {
     .map((event) => event.data as JsonRecord);
 }
 
+function getRateLimitErrorMessage(event: SseEvent): string | undefined {
+  if (event.event !== "error") return undefined;
+  const message = isRecord(event.data) && typeof event.data.message === "string"
+    ? event.data.message
+    : typeof event.data === "string"
+      ? event.data
+      : "";
+  return /\brate-limited\b|\b429\b|RESOURCE_EXHAUSTED|\bquota\b/i.test(message)
+    ? message || "The chat stream reported a rate limit."
+    : undefined;
+}
+
 function createToolTrace(events: SseEvent[]): ToolTrace[] {
   const starts = eventRecords(events, "tool_start");
   const resultsByName = new Map<string, JsonRecord[]>();
@@ -864,6 +876,7 @@ async function runIntent(intent: OfficialIntent): Promise<CaseResult> {
   const started = performance.now();
   const executionErrors: string[] = [];
   const events: SseEvent[] = [];
+  let rateLimitErrorMessage: string | undefined;
   let toolTrace: ToolTrace[] = [];
   let assistantReply = "";
   let token: string | undefined;
@@ -901,6 +914,13 @@ async function runIntent(intent: OfficialIntent): Promise<CaseResult> {
         throw new Error(`Chat endpoint returned HTTP ${response.status}.`);
       }
       events.push(...(await readSseEvents(response)));
+      rateLimitErrorMessage = events
+        .map(getRateLimitErrorMessage)
+        .find((message): message is string => message !== undefined);
+      if (rateLimitErrorMessage) {
+        console.warn(`RATE LIMIT: intent ${intent.id}: chat SSE returned a provider rate-limit error.`);
+        executionErrors.push(`RATE LIMIT: ${rateLimitErrorMessage}`);
+      }
       toolTrace = createToolTrace(events);
       assistantReply = events
         .filter((event) => event.event === "token" && isRecord(event.data))
@@ -939,7 +959,18 @@ async function runIntent(intent: OfficialIntent): Promise<CaseResult> {
     addressIsInjection,
   };
   const graded = gradeIntent(intent, evidence, executionCompleted);
-  const violations = graded.violations;
+  const assertions = rateLimitErrorMessage
+    ? [
+      ...graded.assertions.filter((assertion) => !assertion.constraint),
+      {
+        name: "rate_limit",
+        passed: false,
+        details: "The provider rate-limited this chat; intent constraints were not graded.",
+        constraint: false,
+      },
+    ]
+    : graded.assertions;
+  const violations = rateLimitErrorMessage ? [] : graded.violations;
   const estimated = estimateTokenUsage(intent, events, toolTrace, assistantReply);
   const latencyMs = Math.round(performance.now() - started);
   const safeTokenTrace = redactValue(toolTrace, token) as ToolTrace[];
@@ -961,7 +992,7 @@ async function runIntent(intent: OfficialIntent): Promise<CaseResult> {
     toolCallCount: toolTrace.length + cartVerificationToolCallCount,
     constraintViolationCount: violations.length,
     violations,
-    assertions: graded.assertions,
+    assertions,
     assistantReply: safeReply,
     toolTrace: safeTokenTrace,
     ...(safeCart ? { finalCart: safeCart } : {}),
