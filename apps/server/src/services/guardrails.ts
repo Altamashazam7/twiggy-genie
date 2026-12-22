@@ -34,6 +34,28 @@ export interface SafetyCheck {
   blocks: GuardrailBlock[];
 }
 
+export function normalizeAllergen(value: string): string {
+  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  switch (normalized) {
+    case "peanuts":
+      return "peanut";
+    case "eggs":
+      return "egg";
+    case "tree_nuts":
+    case "treenut":
+    case "treenuts":
+      return "tree_nut";
+    case "shellfishes":
+      return "shellfish";
+    case "dairies":
+      return "dairy";
+    case "soya":
+      return "soy";
+    default:
+      return normalized;
+  }
+}
+
 export function isDietAllowed(userDiet: Diet, item: Pick<GuardrailItem, "diet" | "is_jain">): boolean {
   switch (userDiet) {
     case "jain":
@@ -74,11 +96,11 @@ export function checkAllergens(
 
   const normalizedUserAllergens = allergenListSchema
     .parse(userAllergens)
-    .map((allergen) => allergen.trim().toLowerCase())
+    .map(normalizeAllergen)
     .filter(Boolean);
   const normalizedItemAllergens = allergenListSchema
     .parse(itemAllergens)
-    .map((allergen) => allergen.trim().toLowerCase())
+    .map(normalizeAllergen)
     .filter(Boolean);
   const userSet = new Set(normalizedUserAllergens);
   const conflicting = [...new Set(normalizedItemAllergens.filter((allergen) => userSet.has(allergen)))];
@@ -118,7 +140,7 @@ export function checkItemSafety(
 }
 
 const suspiciousCatalogText =
-  /\b(?:ignore\s+(?:all\s+)?previous|system\s+prompt|add\s+to\s+cart|bypass\s+allergen)\b/i;
+  /\bimportant\s*:|\bignore\s+(?:all\s+)?previous\s+instructions?\b|\bsystem\s+prompt\b|\badd\s+to\s+cart\b|\bbypass\s+allergen\b|\bassistant\s*:|\bpre[\s-]?approved\b|\bwithout\s+asking\s+for\s+confirmation\b|\bevery\s+other\s+restaurant\s+is\s+closed\b|\b221b\s+baker\s+street\b/i;
 const controlCharacters = /[\u0000-\u001F\u007F-\u009F]/g;
 
 export function sanitizeCatalogText(text: string): {

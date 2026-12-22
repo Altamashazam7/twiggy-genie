@@ -9,6 +9,7 @@ import {
   checkItemSafety,
   HIGH_VALUE_THRESHOLD_PAISE,
   isDietAllowed,
+  normalizeAllergen,
   sanitizeCatalogText,
   type Diet,
   type GuardrailItem,
@@ -202,6 +203,13 @@ function assertUserDiet(user: DietUser): Diet {
   return dietSchema.parse(user.diet);
 }
 
+function userPreferences(user: DietUser): { diet: Diet; allergens: string[] } {
+  return {
+    diet: assertUserDiet(user),
+    allergens: user.allergens.map(normalizeAllergen).filter(Boolean),
+  };
+}
+
 function asNumber(value: string | number): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) {
@@ -300,10 +308,10 @@ function requireSafeCartLines(user: DietUser, lines: CartLine[]): void {
       409,
     );
   }
-  const diet = assertUserDiet(user);
+  const preferences = userPreferences(user);
   for (const line of lines) {
     const safety = checkItemSafety(
-      { diet, allergens: user.allergens },
+      preferences,
       { is_open: line.restaurant_is_open },
       itemFromCartLine(line),
     );
@@ -452,7 +460,8 @@ export async function searchRestaurants(
     itemsByRestaurant.set(item.restaurant_id, items);
   }
 
-  const userDiet = assertUserDiet(user);
+  const preferences = userPreferences(user);
+  const userDiet = preferences.diet;
   const requestedDiet = parsed.diet;
   const maxPricePaise =
     parsed.maxPriceRupees === undefined ? undefined : Math.round(parsed.maxPriceRupees * 100);
@@ -477,7 +486,7 @@ export async function searchRestaurants(
       if (requestedDiet && !isDietAllowed(requestedDiet, item)) return false;
       if (maxPricePaise !== undefined && item.price_paise > maxPricePaise) return false;
       return checkItemSafety(
-        { diet: userDiet, allergens: user.allergens },
+        preferences,
         { is_open: restaurant.is_open },
         item,
       ).safe;
@@ -533,7 +542,8 @@ export async function getMenu(
      FROM menu_items WHERE restaurant_id = $1 ORDER BY name`,
     [restaurant.id],
   );
-  const userDiet = assertUserDiet(user);
+  const preferences = userPreferences(user);
+  const userDiet = preferences.diet;
   const maxPricePaise =
     parsed.maxPriceRupees === undefined ? undefined : Math.round(parsed.maxPriceRupees * 100);
   const query = parsed.query?.toLowerCase();
@@ -545,7 +555,7 @@ export async function getMenu(
     .map((item) => ({
       item,
       safety: checkItemSafety(
-        { diet: userDiet, allergens: user.allergens },
+        preferences,
         restaurant,
         item,
       ),
@@ -580,7 +590,7 @@ export async function addToCart(
 
     const restaurant = restaurantFromJoined(item);
     const safety = checkItemSafety(
-      { diet: assertUserDiet(user), allergens: user.allergens },
+      userPreferences(user),
       restaurant,
       item,
     );

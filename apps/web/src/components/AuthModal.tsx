@@ -21,7 +21,7 @@ export function AuthModal({ open, onClose, onAuth }: AuthModalProps) {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
-  const [city, setCity] = useState<(typeof CITIES)[number]>("Kolkata");
+  const [city, setCity] = useState<(typeof CITIES)[number]>("Bengaluru");
   const [diet, setDiet] = useState<Diet>("veg");
   const [allergens, setAllergens] = useState<string[]>([]);
   const [budget, setBudget] = useState("500");

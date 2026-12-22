@@ -4,7 +4,7 @@ export const CITIES = [
   "Delhi",
   "Hyderabad",
   "Chennai",
-  "Kolkata",
+  "Pune",
 ] as const;
 
 export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;

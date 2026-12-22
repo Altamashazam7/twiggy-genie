@@ -18,7 +18,9 @@ interface ProfileDrawerProps {
 export function ProfileDrawer({ open, token, profile, onClose, onSaved }: ProfileDrawerProps) {
   const [name, setName] = useState(profile.name);
   const [address, setAddress] = useState(profile.address);
-  const [city, setCity] = useState(profile.city);
+  const [city, setCity] = useState<string>(
+    CITIES.find((item) => item.toLowerCase() === profile.city.toLowerCase()) ?? "Bengaluru",
+  );
   const [diet, setDiet] = useState<Diet>(profile.diet);
   const [allergens, setAllergens] = useState<string[]>(profile.allergens);
   const [budget, setBudget] = useState(String(profile.default_budget_paise / 100));

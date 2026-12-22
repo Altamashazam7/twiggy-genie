@@ -6,6 +6,7 @@ export const CITY_CENTERS: Readonly<Record<string, { lat: number; lng: number }>
   delhi: { lat: 28.6139, lng: 77.209 },
   hyderabad: { lat: 17.385, lng: 78.4867 },
   chennai: { lat: 13.0827, lng: 80.2707 },
+  pune: { lat: 18.5204, lng: 73.8567 },
   kolkata: { lat: 22.5726, lng: 88.3639 },
 };
 

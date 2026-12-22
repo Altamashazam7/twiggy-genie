@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { pool } from "../db/pool.js";
 import { env } from "../config/env.js";
+import { normalizeAllergen } from "../services/guardrails.js";
 
 export interface AuthenticatedUser {
   id: string;
@@ -28,6 +29,13 @@ declare global {
 
 const userColumns = `id, email, name, address, city, diet, allergens,
   default_budget_paise, is_eval`;
+
+function normalizeUserAllergens(user: AuthenticatedUser): AuthenticatedUser {
+  return {
+    ...user,
+    allergens: user.allergens.map(normalizeAllergen).filter(Boolean),
+  };
+}
 
 export async function requireAuth(
   req: Request,
@@ -66,7 +74,7 @@ export async function requireAuth(
         [userId],
       );
       if (result.rows[0]) {
-        req.user = result.rows[0];
+        req.user = normalizeUserAllergens(result.rows[0]);
         next();
         return;
       }
@@ -81,7 +89,7 @@ export async function requireAuth(
         [tokenHash],
       );
       if (result.rows[0]) {
-        req.user = result.rows[0];
+        req.user = normalizeUserAllergens(result.rows[0]);
         next();
         return;
       }

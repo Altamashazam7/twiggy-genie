@@ -728,7 +728,7 @@ export function GenieWorkspace() {
           </div>
           <div className="hidden items-center gap-2 rounded-full border border-[#e6e9e2] bg-white px-3.5 py-2 text-sm font-semibold text-[#526258] sm:flex">
             <MapPin size={15} className="text-[#18764f]" />
-            {profile?.city ?? "Kolkata"}
+            {profile?.city ?? "Bengaluru"}
             <span className="h-1 w-1 rounded-full bg-[#aab5ac]" />
             <span className="text-xs font-medium text-[#89958b]">6 cities</span>
           </div>
@@ -767,7 +767,7 @@ export function GenieWorkspace() {
                 {Math.round(weather.weather.temperature_c)}° · {weather.weather.condition}
               </div>
             )}
-            <p className="mt-4 text-[11px] font-medium text-[#99a39b]">Weather by Open-Meteo · {profile?.city ?? "Kolkata"}</p>
+            <p className="mt-4 text-[11px] font-medium text-[#99a39b]">Weather by Open-Meteo · {profile?.city ?? "Bengaluru"}</p>
           </section>
 
           <section className="rounded-[24px] border border-[#e6e9e2] bg-white p-5">

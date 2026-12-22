@@ -10,6 +10,7 @@ import { requireAuth, type AuthenticatedUser } from "./middleware/auth.js";
 import commerceRouter from "./routes/commerce.js";
 import { createTwiggyMcpServer } from "./mcp/server.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { normalizeAllergen } from "./services/guardrails.js";
 
 const app = express();
 app.use(cors({
@@ -77,7 +78,7 @@ function safeUser(user: AuthenticatedUser): AuthenticatedUser {
 }
 
 function normalizedAllergens(allergens: string[]): string[] {
-  return allergens.map((allergen) => allergen.trim().toLowerCase()).filter(Boolean);
+  return [...new Set(allergens.map(normalizeAllergen).filter(Boolean))];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

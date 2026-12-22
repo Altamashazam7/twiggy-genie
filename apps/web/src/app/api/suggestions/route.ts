@@ -7,7 +7,7 @@ const cityCoordinates: Record<(typeof CITIES)[number], { latitude: number; longi
   Delhi: { latitude: 28.6139, longitude: 77.209 },
   Hyderabad: { latitude: 17.385, longitude: 78.4867 },
   Chennai: { latitude: 13.0827, longitude: 80.2707 },
-  Kolkata: { latitude: 22.5726, longitude: 88.3639 },
+  Pune: { latitude: 18.5204, longitude: 73.8567 },
 };
 
 const weatherSchema = z.object({
@@ -28,8 +28,8 @@ function weatherLabel(code: number): string {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const requestedCity = url.searchParams.get("city") ?? "Kolkata";
-  const city = CITIES.find((value) => value.toLowerCase() === requestedCity.toLowerCase()) ?? "Kolkata";
+  const requestedCity = url.searchParams.get("city") ?? "Bengaluru";
+  const city = CITIES.find((value) => value.toLowerCase() === requestedCity.toLowerCase()) ?? "Bengaluru";
   const location = cityCoordinates[city];
   try {
     const forecastUrl = new URL("https://api.open-meteo.com/v1/forecast");

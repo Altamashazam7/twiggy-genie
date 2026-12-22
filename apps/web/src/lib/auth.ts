@@ -34,8 +34,8 @@ export async function startDemoSession(): Promise<{ token: string; profile: User
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       diet: "veg",
-      allergens: ["peanuts"],
-      city: "Kolkata",
+      allergens: ["peanut"],
+      city: "Pune",
       budget: 500,
     }),
   });
