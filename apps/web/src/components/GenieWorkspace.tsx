@@ -187,6 +187,23 @@ function prettyToolName(name: string): string {
   return name.replaceAll("_", " ");
 }
 
+function orderStatusCopy(status: string): string | undefined {
+  switch (status) {
+    case "ACCEPTED":
+      return "Your order has been accepted by the restaurant.";
+    case "PREPARING":
+      return "Your food is being prepared.";
+    case "OUT_FOR_DELIVERY":
+      return "Your order is out for delivery.";
+    case "DELIVERED":
+      return "Your order has been delivered. Enjoy your meal!";
+    case "CANCELLED":
+      return "Your order has been cancelled.";
+    default:
+      return undefined;
+  }
+}
+
 function renderInlineMarkdown(text: string): ReactNode[] {
   const segments = text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/g);
   return segments.map((segment, index) => {
@@ -325,8 +342,10 @@ export function GenieWorkspace() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const cartRefreshSequenceRef = useRef(0);
 
   const setSession = useCallback((nextToken: string, nextProfile: UserProfile) => {
+    cartRefreshSequenceRef.current += 1;
     window.localStorage.setItem(TOKEN_KEY, nextToken);
     setToken(nextToken);
     setProfile(nextProfile);
@@ -338,6 +357,7 @@ export function GenieWorkspace() {
   }, []);
 
   const clearSession = useCallback(() => {
+    cartRefreshSequenceRef.current += 1;
     window.localStorage.removeItem(TOKEN_KEY);
     setToken("");
     setProfile(null);
@@ -350,15 +370,19 @@ export function GenieWorkspace() {
 
   const refreshCart = useCallback(async (authToken = token) => {
     if (!authToken) return;
+    const requestSequence = ++cartRefreshSequenceRef.current;
     try {
       const response = await fetch(`${API_URL}/api/cart`, {
         headers: { Authorization: `Bearer ${authToken}` },
         cache: "no-store",
       });
       if (!response.ok) throw new Error(`Cart refresh failed (${response.status}).`);
-      setCart(parseCart(await response.json()));
+      const nextCart = parseCart(await response.json());
+      if (requestSequence !== cartRefreshSequenceRef.current) return;
+      setCart(nextCart);
       setCartError("");
     } catch (caught) {
+      if (requestSequence !== cartRefreshSequenceRef.current) return;
       setCartError(caught instanceof Error ? caught.message : "Could not refresh the cart.");
     }
   }, [token]);
@@ -485,14 +509,17 @@ export function GenieWorkspace() {
         if (order.status !== previousStatus) {
           previousStatus = order.status;
           if (previousStatus !== "PLACED") {
-            setMessages((current) => [
-              ...current,
-              {
-                id: crypto.randomUUID(),
-                role: "assistant",
-                content: `Order update: your delivery is now ${previousStatus.replaceAll("_", " ").toLowerCase()}.`,
-              },
-            ]);
+            const content = orderStatusCopy(previousStatus);
+            if (content) {
+              setMessages((current) => [
+                ...current,
+                {
+                  id: `order-status:${crypto.randomUUID()}`,
+                  role: "assistant",
+                  content,
+                },
+              ]);
+            }
           }
         }
       });
@@ -747,8 +774,8 @@ export function GenieWorkspace() {
               </>
             ) : (
               <>
-                <button onClick={() => setAuthOpen(true)} className="rounded-full px-3 py-2 text-sm font-bold text-[#526258] hover:bg-white">Log in</button>
-                <button onClick={() => void tryDemo()} disabled={authBusy} className="flex items-center gap-2 rounded-full bg-[#18764f] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#116342] disabled:opacity-60">
+                <button onClick={() => setAuthOpen(true)} className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold text-[#526258] hover:bg-white">Log in</button>
+                <button onClick={() => void tryDemo()} disabled={authBusy} className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#18764f] px-3 py-1.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#116342] disabled:opacity-60">
                   {authBusy ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={15} />}
                   Try demo
                 </button>
@@ -880,7 +907,7 @@ export function GenieWorkspace() {
                           : entry.content
                         : <span className="inline-flex items-center gap-2 text-[#839087]"><span className="flex gap-1"><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:240ms]" /></span> Genie is thinking…</span>}
                     </div>
-                    {entry.content && (
+                    {entry.content && !entry.id.startsWith("order-status:") && (
                       <div className={`absolute bottom-0 z-10 flex items-center gap-1 rounded-lg border border-[#e6e9e2] bg-white/95 p-1 shadow-sm backdrop-blur transition-opacity group-hover/message:opacity-100 group-focus-within/message:opacity-100 ${entry.role === "user" ? "right-0" : "left-0"} opacity-100 sm:opacity-0`}>
                         <button
                           type="button"
@@ -926,7 +953,7 @@ export function GenieWorkspace() {
                   {listening ? <MicOff size={18} /> : <Mic size={18} />}
                 </button>
               )}
-              <textarea ref={composerRef} value={composer} onChange={(event) => setComposer(event.target.value)} onKeyDown={onComposerKeyDown} rows={1} placeholder={token ? "Ask Genie what you're craving…" : "Try the demo to start chatting"} disabled={!token || sending} className="max-h-28 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm outline-none placeholder:text-[#a5afa7] disabled:cursor-not-allowed" />
+              <textarea ref={composerRef} value={composer} onChange={(event) => setComposer(event.target.value)} onKeyDown={onComposerKeyDown} rows={1} placeholder={token ? "Craving something?" : "Try the demo to start chatting"} disabled={!token || sending} className="max-h-28 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-normal outline-none placeholder:text-[#a5afa7] disabled:cursor-not-allowed" />
               <button onClick={() => void sendMessage()} disabled={!token || sending || !composer.trim()} aria-label="Send message" className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#18764f] text-white transition hover:bg-[#116342] disabled:cursor-not-allowed disabled:bg-[#dce5dc]">
                 {sending ? <LoaderCircle size={17} className="animate-spin" /> : <Send size={17} />}
               </button>
