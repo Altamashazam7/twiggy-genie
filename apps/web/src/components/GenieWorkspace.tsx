@@ -714,7 +714,7 @@ export function GenieWorkspace() {
     : profile?.name.split(" ")[0] ?? "foodie";
 
   return (
-    <div className="workspace-shell flex h-screen min-h-0 flex-col overflow-hidden bg-[#f7f8f4] text-[#20342b]">
+    <div className="workspace-shell flex min-h-screen flex-col bg-[#f7f8f4] text-[#20342b] lg:h-screen lg:overflow-hidden">
       <header className="z-30 h-16 shrink-0 border-b border-[#e6e9e2] bg-[#f7f8f4]/90 backdrop-blur-xl">
         <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -755,7 +755,7 @@ export function GenieWorkspace() {
         </div>
       </header>
 
-      <main className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-4 overflow-hidden px-3 py-3 sm:px-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_340px] xl:grid-rows-1">
+      <main className="mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-4 px-3 py-3 sm:px-5 lg:min-h-0 lg:overflow-hidden lg:grid-cols-[230px_minmax(0,1fr)_280px] xl:grid-cols-[260px_minmax(0,1fr)_320px]">
         <aside className="hidden min-h-0 space-y-4 overflow-y-auto lg:block">
           <section className="dot-grid overflow-hidden rounded-[24px] border border-[#e6e9e2] bg-white p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#18764f]"><Sun size={15} /> A little inspiration</div>
@@ -798,7 +798,7 @@ export function GenieWorkspace() {
           </div>
         </aside>
 
-        <section className="panel-shadow flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[26px] border border-[#e6e9e2] bg-white">
+        <section className="panel-shadow flex min-h-[520px] min-w-0 flex-col overflow-hidden rounded-[26px] border border-[#e6e9e2] bg-white lg:min-h-0">
           <div className="flex items-center justify-between border-b border-[#edf0eb] px-5 py-4 sm:px-6">
             <div className="flex items-center gap-3">
               <div className="relative flex h-10 w-10 items-center justify-center rounded-[15px] bg-[#fff4e9] text-[#e58b50]"><Sparkles size={19} /><span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#5fb778]" /></div>
@@ -932,7 +932,7 @@ export function GenieWorkspace() {
           </div>
         </section>
 
-        <aside className="min-h-0 space-y-4 overflow-y-auto lg:col-span-2 xl:col-span-1">
+        <aside className="min-h-0 space-y-4 overflow-y-auto">
           <section className="panel-shadow overflow-hidden rounded-[26px] border border-[#e6e9e2] bg-white">
             <div className="flex items-center justify-between border-b border-[#edf0eb] px-5 py-4">
               <div className="flex items-center gap-2.5">
