@@ -926,7 +926,7 @@ export function GenieWorkspace() {
                   {listening ? <MicOff size={18} /> : <Mic size={18} />}
                 </button>
               )}
-              <textarea ref={composerRef} value={composer} onChange={(event) => setComposer(event.target.value)} onKeyDown={onComposerKeyDown} rows={1} placeholder={token ? "Tell Genie what you’re craving…" : "Try the demo to start chatting"} disabled={!token || sending} className="max-h-28 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm outline-none placeholder:text-[#a5afa7] disabled:cursor-not-allowed" />
+              <textarea ref={composerRef} value={composer} onChange={(event) => setComposer(event.target.value)} onKeyDown={onComposerKeyDown} rows={1} placeholder={token ? "Ask Genie what you're craving…" : "Try the demo to start chatting"} disabled={!token || sending} className="max-h-28 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm outline-none placeholder:text-[#a5afa7] disabled:cursor-not-allowed" />
               <button onClick={() => void sendMessage()} disabled={!token || sending || !composer.trim()} aria-label="Send message" className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#18764f] text-white transition hover:bg-[#116342] disabled:cursor-not-allowed disabled:bg-[#dce5dc]">
                 {sending ? <LoaderCircle size={17} className="animate-spin" /> : <Send size={17} />}
               </button>

@@ -29,8 +29,10 @@ body {
 }
 
 @supports (height: 100dvh) {
-  .workspace-shell {
-    height: 100dvh;
+  @media (min-width: 64rem) {
+    .workspace-shell {
+      height: 100dvh;
+    }
   }
 }
 

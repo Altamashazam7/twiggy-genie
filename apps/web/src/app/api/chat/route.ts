@@ -3,7 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { z } from "zod";
 import { isExplicitOrderConfirmation } from "@/lib/order-confirmation";
-import type { ChatEntry } from "@/lib/types";
+import { CITIES, type ChatEntry } from "@/lib/types";
 
 const traceSchema = z.strictObject({
   name: z.string(),
@@ -34,8 +34,13 @@ const requestSchema = z.strictObject({
   profile: profileSchema.optional(),
 });
 
+const SUPPORTED_CITY_NAMES = new Set(CITIES.map((city) => city.toLowerCase()));
+const UNSUPPORTED_CITY_MESSAGE =
+  "We currently serve Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune. Please switch your city in your Profile settings to see available restaurants.";
+
 const SYSTEM_PROMPT = `You are Twiggy Genie, a warm, practical food-ordering assistant for India.
 Always reply in the exact language of the user's latest message. If the user writes in English (e.g. 'egg fried rice please', 'chinese food, I am allergic to soy'), reply strictly in English — NEVER switch to Hinglish. Only reply in Hinglish when the user's message itself contains Hinglish/Hindi words.
+If the user's profile or requested city is not Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, or Pune, do not search restaurants. Reply exactly: "${UNSUPPORTED_CITY_MESSAGE}" Never say to check back later when a city is unsupported.
 Use only the available MCP tools for restaurant, menu, cart, and order actions. Never use a private REST or database shortcut.
 For an ambiguous request, ask exactly ONE short clarifying question sentence containing at most one question mark. Never stack questions or add a second follow-up question.
 BAD: "What are you in the mood for? Any specific cuisine?" (two questions; forbidden).
@@ -333,6 +338,16 @@ export async function POST(request: Request) {
         assistantOutputText += text;
         emit("token", { text });
       };
+
+      if (
+        input.profile &&
+        !SUPPORTED_CITY_NAMES.has(input.profile.city.trim().toLowerCase())
+      ) {
+        emitAssistantText(UNSUPPORTED_CITY_MESSAGE);
+        emit("done", {});
+        controller.close();
+        return;
+      }
 
       const client = new Client({ name: "twiggy-genie-web", version: "1.0.0" });
       try {
