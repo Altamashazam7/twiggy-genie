@@ -188,10 +188,13 @@ function prettyToolName(name: string): string {
 }
 
 function renderInlineMarkdown(text: string): ReactNode[] {
-  const segments = text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g);
+  const segments = text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/g);
   return segments.map((segment, index) => {
     if (segment.startsWith("**") && segment.endsWith("**")) {
       return <strong key={index}>{segment.slice(2, -2)}</strong>;
+    }
+    if (segment.startsWith("*") && segment.endsWith("*")) {
+      return <em key={index}>{segment.slice(1, -1)}</em>;
     }
     if (segment.startsWith("`") && segment.endsWith("`")) {
       return (
@@ -701,7 +704,7 @@ export function GenieWorkspace() {
         : "vegetarian";
   const allergenGuidance = profile?.allergens.length
     ? `avoiding ${profile.allergens.join(", ")}`
-    : "that fits my food preferences";
+    : "that fit my food preferences";
   const quickPrompts = [
     `Find a ${dietaryLabel} meal under ₹${budgetRupees} ${allergenGuidance}`,
     `Thoda spicy ${dietaryLabel} options ${allergenGuidance}`,

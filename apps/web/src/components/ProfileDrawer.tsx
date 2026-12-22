@@ -7,6 +7,28 @@ import { isUserProfile } from "@/lib/auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
+function normalizeAllergen(value: string): string {
+  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  switch (normalized) {
+    case "peanuts":
+      return "peanut";
+    case "eggs":
+      return "egg";
+    case "tree_nuts":
+    case "treenut":
+    case "treenuts":
+      return "tree_nut";
+    case "dairies":
+      return "dairy";
+    case "shellfishes":
+      return "shellfish";
+    case "soya":
+      return "soy";
+    default:
+      return normalized;
+  }
+}
+
 interface ProfileDrawerProps {
   open: boolean;
   token: string;
@@ -30,8 +52,11 @@ export function ProfileDrawer({ open, token, profile, onClose, onSaved }: Profil
   if (!open) return null;
 
   const toggleAllergen = (value: string) => {
+    const normalizedValue = normalizeAllergen(value);
     setAllergens((current) =>
-      current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
+      current.some((item) => normalizeAllergen(item) === normalizedValue)
+        ? current.filter((item) => normalizeAllergen(item) !== normalizedValue)
+        : [...current, value],
     );
   };
 
@@ -115,7 +140,9 @@ export function ProfileDrawer({ open, token, profile, onClose, onSaved }: Profil
             <legend className="text-sm font-semibold">Allergens to avoid</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {ALLERGENS.map((item) => {
-                const selected = allergens.includes(item);
+                const selected = allergens.some(
+                  (allergen) => normalizeAllergen(allergen) === normalizeAllergen(item),
+                );
                 return (
                   <button key={item} type="button" onClick={() => toggleAllergen(item)} className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold capitalize ${selected ? "border-[#18764f] bg-[#eaf5ed] text-[#18764f]" : "border-[#e6e9e2] text-[#78877d]"}`}>
                     {selected && <Check size={13} />} {item}
