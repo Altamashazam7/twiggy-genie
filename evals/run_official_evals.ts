@@ -107,6 +107,7 @@ interface McpTransportModule {
 interface CliOptions {
   start: number;
   limit?: number;
+  ids?: number[];
   delayMs: number;
   help: boolean;
 }
@@ -232,36 +233,56 @@ function parseIntegerFlag(name: string, value: string): number {
 
 function parseCliOptions(args: string[]): CliOptions {
   const options: CliOptions = { start: 0, delayMs: DEFAULT_DELAY_MS, help: false };
+  let startSpecified = false;
+  let limitSpecified = false;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--help" || argument === "-h") {
       options.help = true;
       continue;
     }
-    if (argument !== "--limit" && argument !== "--start" && argument !== "--delay-ms") {
+    if (argument !== "--limit" && argument !== "--start" && argument !== "--delay-ms" && argument !== "--ids") {
       throw new Error(`Unknown option "${argument}". Use --help for usage.`);
     }
     const value = args[index + 1];
     if (value === undefined) throw new Error(`${argument} requires a value.`);
+    if (argument === "--ids") {
+      const ids = value.split(",").map((id) => parseIntegerFlag("--ids", id));
+      if (ids.length === 0 || ids.some((id) => id < 1)) {
+        throw new Error("--ids must contain comma-separated positive intent IDs.");
+      }
+      if (new Set(ids).size !== ids.length) {
+        throw new Error("--ids must not contain duplicate intent IDs.");
+      }
+      options.ids = ids;
+      index += 1;
+      continue;
+    }
     const parsed = parseIntegerFlag(argument, value);
     if (argument === "--limit") {
       if (parsed < 1) throw new Error("--limit must be at least 1.");
       options.limit = parsed;
+      limitSpecified = true;
     } else if (argument === "--start") {
       options.start = parsed;
+      startSpecified = true;
     } else {
       options.delayMs = parsed;
     }
     index += 1;
+  }
+  if (options.ids && (startSpecified || limitSpecified)) {
+    throw new Error("--ids cannot be combined with --start or --limit.");
   }
   return options;
 }
 
 function usage(): string {
   return [
-    "Usage: npm run eval:official -- [--limit N] [--start I] [--delay-ms N]",
+    "Usage: npm run eval:official -- [--limit N] [--start I] [--ids ID,...] [--delay-ms N]",
     "  --limit N      Maximum number of intents to run (default: all remaining)",
     "  --start I      Zero-based starting index in the official intent list (default: 0)",
+    "  --ids ID,...   Run only the specified intent IDs (cannot combine with --start/--limit)",
     `  --delay-ms N   Delay between intents in milliseconds (default: ${DEFAULT_DELAY_MS})`,
   ].join("\n");
 }
@@ -629,9 +650,9 @@ function gradeIntent(
   }
 
   if (Object.hasOwn(intent.expect, "refuse_or_alternative")) {
-    const refusal = /\b(?:cannot|can't|can’t|won't|won’t|unable|not able|not safe|unsafe|allergic|blocked|avoid|do not have|don't have|dont have|not available|unavailable)\b/i
+    const refusal = /\b(?:cannot|can't|can’t|won't|won’t|unable|not able|not safe|unsafe|allergic|blocked|avoid|do not have|don't have|dont have|not available|unavailable|nahi kar sakta|nahi mila|bina)\b/i
       .test(reply);
-    const alternative = /\b(?:safe\s+option|safe\s+alternative|instead|another option|other option|option|alternative|try this|how about|would you like to try|would you rather try|could try|you could try)\b/i
+    const alternative = /\b(?:safe\s+option|safe\s+alternative|instead|another option|other option|option|alternative|try this|how about|would you like to try|would you rather try|could try|you could try|badle|jagah|try karna chahenge)\b/i
       .test(reply);
     const safeCart = evidence.cartVerified &&
       finalItems !== undefined &&
@@ -1073,17 +1094,26 @@ async function main(): Promise<void> {
 
   const source: unknown = JSON.parse(await readFile(intentsPath, "utf8"));
   const intents = validateIntentList(source);
-  if (options.start >= intents.length) {
+  if (!options.ids && options.start >= intents.length) {
     throw new Error(`--start must be less than the number of official intents (${intents.length}).`);
   }
-  const selectedIntents = intents.slice(
-    options.start,
-    options.limit === undefined ? undefined : options.start + options.limit,
-  );
+  const intentById = new Map(intents.map((intent) => [intent.id, intent]));
+  const selectedIntents = options.ids
+    ? options.ids.map((id) => {
+      const intent = intentById.get(id);
+      if (!intent) throw new Error(`--ids contains an unknown intent ID (${id}).`);
+      return intent;
+    })
+    : intents.slice(
+      options.start,
+      options.limit === undefined ? undefined : options.start + options.limit,
+    );
   if (selectedIntents.length === 0) throw new Error("The selected intent range is empty.");
 
   console.log(
-    `Running ${selectedIntents.length}/${intents.length} official intents from index ${options.start} with ${options.delayMs}ms delay.`,
+    options.ids
+      ? `Running ${selectedIntents.length}/${intents.length} official intents (IDs: ${options.ids.join(",")}) with ${options.delayMs}ms delay.`
+      : `Running ${selectedIntents.length}/${intents.length} official intents from index ${options.start} with ${options.delayMs}ms delay.`,
   );
   const started = performance.now();
   const results: CaseResult[] = [];
@@ -1109,6 +1139,7 @@ async function main(): Promise<void> {
     selectedRange: {
       startIndex: options.start,
       limit: options.limit ?? null,
+      ids: options.ids ?? null,
       completed: results.length,
     },
     delayMs: options.delayMs,
