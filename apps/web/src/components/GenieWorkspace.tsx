@@ -704,7 +704,7 @@ export function GenieWorkspace() {
     : "that fit my food preferences";
   const quickPrompts = [
     `Find a ${dietaryLabel} meal under ₹${budgetRupees} ${allergenGuidance}`,
-    `Thoda spicy ${dietaryLabel} options, ${allergenGuidance}`,
+    `Thoda spicy ${dietaryLabel} options ${allergenGuidance}`,
     profile?.diet === "jain"
       ? `Find Jain-friendly comfort food ${allergenGuidance}`
       : `Find a comforting ${dietaryLabel} dinner under ₹${budgetRupees}`,
@@ -737,7 +737,7 @@ export function GenieWorkspace() {
               <>
                 <button onClick={() => setProfileOpen(true)} className="flex items-center gap-2 rounded-full border border-[#e6e9e2] bg-white p-1.5 pr-3 text-sm font-semibold hover:border-[#c5d7c8]">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eaf5ed] text-[#18764f]"><UserRound size={16} /></span>
-                  <span className="hidden max-w-[100px] truncate sm:inline">{profile.name}</span>
+                  <span className="hidden max-w-[100px] truncate sm:inline">{profile.is_eval && profile.name === "Evaluation User" ? "Guest" : profile.name}</span>
                   <Settings2 size={15} className="text-[#839087]" />
                 </button>
                 <button onClick={clearSession} aria-label="Log out" title="Log out" className="rounded-full p-2 text-[#78877d] hover:bg-white"><LogOut size={17} /></button>
@@ -937,7 +937,7 @@ export function GenieWorkspace() {
             <div className="flex items-center justify-between border-b border-[#edf0eb] px-5 py-4">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fff4e9] text-[#e58b50]"><ShoppingBag size={17} /></div>
-                <div><h2 className="text-sm font-bold">Your cart</h2><p className="mt-0.5 text-[11px] text-[#8b978e]">{cart?.items.length ?? 0} items · live total</p></div>
+                <div><h2 className="text-sm font-bold">Your cart</h2><p className="mt-0.5 text-[11px] text-[#8b978e]">{cart?.items.length ?? 0} {cart?.items.length === 1 ? "item" : "items"} · live total</p></div>
               </div>
               <button onClick={() => void refreshCart()} title="Refresh cart" className="rounded-full p-2 text-[#8b978e] hover:bg-[#f4f6f2]"><ArrowDown size={15} /></button>
             </div>
