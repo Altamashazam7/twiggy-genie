@@ -11,7 +11,8 @@
     "db:seed": "tsx src/db/seed.ts",
     "test": "tsx --test src/tests/*.test.ts",
     "test:mcp": "tsx src/tests/mcp.smoke.ts",
-    "eval": "tsx ../../evals/run_evals.ts"
+    "eval": "tsx ../../evals/run_evals.ts",
+    "eval:official": "tsx ../../evals/run_official_evals.ts"
   },
   "keywords": [],
   "author": "",
