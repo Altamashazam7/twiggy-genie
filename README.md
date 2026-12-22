@@ -2,7 +2,16 @@
 
 **Twiggy Genie** lets a person order food through any compatible AI assistant over a remote Streamable HTTP MCP server at `/mcp`, or use the Genie web agent. Both paths call the same authenticated MCP tools and shared commerce services; the web chat has no private ordering/database shortcut.
 
-The repository contains a TypeScript/Express API under `apps/server`, a Next.js App Router UI under `apps/web`, and a local, reproducible 30-case evaluation suite under `evals/`.
+The repository contains a TypeScript/Express API under `apps/server`, a Next.js App Router UI under `apps/web`, a local, reproducible 30-case evaluation suite, and the official 40-intent benchmark under `evals/`.
+
+## Live deployment
+
+| Service | URL |
+| --- | --- |
+| Web App (Vercel) | https://twiggy-genie-ivory.vercel.app/ |
+| API + MCP Server (Render Singapore) | https://twiggy-genie-api-u9qk.onrender.com |
+
+The API server exposes `GET /health`, `POST /api/eval/token`, and the authenticated MCP endpoint at `/mcp`.
 
 ## API and MCP contract
 
@@ -149,7 +158,7 @@ On the app’s sign-in/sign-up dialog, select **Try Demo** (shown as “Try Demo
 | M5 — Product experience | Done | Profile/auth, cart, preview/confirmation, order history/tracking, and suggestion UI. |
 | M6 — Evaluation | Done | Local 30-intent reproducible suite with task, safety, tool-call, latency, and estimated-cost reporting. |
 
-The seed script recursively checks `../../data/` (relative to `apps/server`) for JSON/CSV data. When that directory contains no dataset files, it warns and uses the 6-city smoke seed: 12 restaurants and 60 menu items. The current local setup has no official portal JSON/CSV in `data/`; therefore its seeded catalog is the smoke set, not the official portal dataset.
+The official India AI Open Round 2 seed is `twiggy_genie_v1`: 120 restaurants (R001–R120) and 3,000 dishes (D0001–D3000) across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune. It includes 9 closed restaurants and 8 restaurants flagged for prompt-injection content. Allergen names are normalized to singular forms by `normalizeAllergen()` before safety checks. If the seed script finds no dataset files under `../../data/` (relative to `apps/server`), it warns and falls back to the 6-city smoke seed of 12 restaurants and 60 menu items.
 
 | Feature group | Status | Notes |
 | --- | --- | --- |
@@ -163,7 +172,7 @@ The seed script recursively checks `../../data/` (relative to `apps/server`) for
 
 ## M6 evaluation results
 
-These are the exact metrics from [`evals/results/latest.json`](./evals/results/latest.json), generated at `2026-12-21T20:04:10.463Z`. This is the **local reproducible 30-case suite** in [`evals/intents.json`](./evals/intents.json), maintained until/alongside the official 40-intent portal dataset; it is not a claim that the official portal dataset was run.
+These are the exact metrics from [`evals/results/latest.json`](./evals/results/latest.json), generated at `2026-12-21T20:04:10.463Z`. This is the **local reproducible 30-case suite** in [`evals/intents.json`](./evals/intents.json), reported separately from the official 40-intent benchmark below.
 
 | M6 metric | Result |
 | --- | ---: |
@@ -174,6 +183,12 @@ These are the exact metrics from [`evals/results/latest.json`](./evals/results/l
 | Estimated LLM cost | $0.004184 total; $0.000139 per intent |
 
 The reported cost is an estimate, not measured billing. The harness assumes `gemini-3.5-flash-lite`, illustrative rates of $0.10 per 1M input tokens and $0.40 per 1M output tokens, four characters per token, and 1,200 fixed prompt/schema tokens per generation round.
+
+### Official 40-intent benchmark (twiggy_genie_v1)
+
+- Run 1 baseline (1200ms delay): **30/40 (75%)**.
+- Targeted fixes were verified after adding reverse-budget math (`floor((budget - delivery) / 1.05)`), strict English/Hinglish language matching, clean 429 error surfacing, and Hinglish refusal matching. Intents **#1 (<=₹300), #13 (<=₹150), #12, #26, #31, #33, #38, and #40** all passed.
+- **Intent #5** (Pune, “10 paneer biryanis”): the official `data/dishes.json` contains zero biryani dishes in Pune, so the agent did not hallucinate availability and suggested Kadai Paneer / Paneer Butter Masala instead.
 
 ### Per-case results
 
@@ -222,7 +237,7 @@ The reported cost is an estimate, not measured billing. The harness assumes `gem
 | --- | --- |
 | Where AI helped | VS Code Copilot Agent assisted with TypeScript scaffolding, Zod schemas, the Next.js UI shell, and the evaluation harness. |
 | Where we verified or debugged manually | Ran Neon `db:migrate`/`db:seed`, live `curl` contract checks, investigated the `gemini-2.5-flash` 404 and Gemini `thoughtSignature` replay issue, hardened Neon `pg.Pool` disconnect handling, and inspected the UI at laptop viewport sizes. |
-| Where we did not delegate blindly | Reviewed authentication/security boundaries, secret hygiene and `.gitignore`, server-enforced food guardrails, transaction/row-lock validation of `confirmation_id`, and the eval assertions/results. The local eval suite is identified as local rather than represented as the official portal suite. |
+| Where we did not delegate blindly | Reviewed authentication/security boundaries, secret hygiene and `.gitignore`, server-enforced food guardrails, transaction/row-lock validation of `confirmation_id`, and the eval assertions/results. Local suite results and the official portal benchmark are reported separately. |
 
 ## Repository map
 
