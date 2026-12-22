@@ -363,11 +363,13 @@ export async function POST(request: Request) {
         stage = "mcp_list_tools";
         const { tools } = await client.listTools();
         stage = "gemini_schema_conversion";
-        const declarations: FunctionDeclaration[] = tools.map((tool) => ({
-          name: tool.name,
-          description: tool.description ?? "Use this authenticated Twiggy Genie ordering tool.",
-          parametersJsonSchema: tool.inputSchema,
-        }));
+        const declarations: FunctionDeclaration[] = tools
+          .filter((tool) => tool.name !== "place_order" || isExplicitOrderConfirmation(input.message))
+          .map((tool) => ({
+            name: tool.name,
+            description: tool.description ?? "Use this authenticated Twiggy Genie ordering tool.",
+            parametersJsonSchema: tool.inputSchema,
+          }));
 
         const ai = new GoogleGenAI({ apiKey });
         stage = "gemini_generate";
@@ -465,7 +467,13 @@ export async function POST(request: Request) {
               };
               isError = true;
             } else if (name === "place_order") {
-              const blocked = confirmationError(input.history, input.message, args);
+              const blocked = !isExplicitOrderConfirmation(input.message)
+                ? {
+                  ok: false,
+                  code: "CONFIRMATION_REQUIRED",
+                  message: "Only place the order after the user explicitly confirms the current preview.",
+                }
+                : confirmationError(input.history, input.message, args);
               if (blocked) {
                 payload = blocked;
                 isError = true;

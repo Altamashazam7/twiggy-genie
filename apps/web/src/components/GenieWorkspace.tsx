@@ -731,12 +731,12 @@ export function GenieWorkspace() {
         : "vegetarian";
   const allergenGuidance = profile?.allergens.length
     ? `avoiding ${profile.allergens.join(", ")}`
-    : "that fit my food preferences";
+    : undefined;
   const quickPrompts = [
-    `Find a ${dietaryLabel} meal under ₹${budgetRupees} ${allergenGuidance}`,
-    `Thoda spicy ${dietaryLabel} options ${allergenGuidance}`,
+    `Find a ${dietaryLabel} meal under ₹${budgetRupees} ${allergenGuidance ?? "that fits my food preferences"}`,
+    `Thoda spicy ${dietaryLabel} options ${allergenGuidance ?? "that fit my food preferences"}`,
     profile?.diet === "jain"
-      ? `Find Jain-friendly comfort food ${allergenGuidance}`
+      ? `Find Jain-friendly comfort food ${allergenGuidance ?? "that fits my food preferences"}`
       : `Find a comforting ${dietaryLabel} dinner under ₹${budgetRupees}`,
   ];
   const greetingName = profile?.is_eval && profile.name === "Evaluation User"
