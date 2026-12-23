@@ -908,7 +908,7 @@ export function GenieWorkspace() {
                         : <span className="inline-flex items-center gap-2 text-[#839087]"><span className="flex gap-1"><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:120ms]" /><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a49a] [animation-delay:240ms]" /></span> Genie is thinking…</span>}
                     </div>
                     {entry.content && !entry.id.startsWith("order-status:") && (
-                      <div className={`absolute bottom-0 z-10 flex items-center gap-1 rounded-lg border border-[#e6e9e2] bg-white/95 p-1 shadow-sm backdrop-blur transition-opacity group-hover/message:opacity-100 group-focus-within/message:opacity-100 ${entry.role === "user" ? "right-0" : "left-0"} opacity-100 sm:opacity-0`}>
+                      <div className={`absolute bottom-0 z-10 hidden items-center gap-1 rounded-lg border border-[#e6e9e2] bg-white/95 p-1 shadow-sm backdrop-blur transition-opacity group-hover/message:opacity-100 group-focus-within/message:opacity-100 md:flex ${entry.role === "user" ? "right-0" : "left-0"} opacity-0`}>
                         <button
                           type="button"
                           onClick={() => void copyMessage(entry)}
